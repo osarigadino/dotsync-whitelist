@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": [
+    {"path": ".bashrc", "mode": "0644"},
+    {"path": ".tmux.conf", "mode": "0644"},
+    {"path": ".config/git/ignore", "mode": "0644"},
+    {"path": ".config/dotsync/hooks.json", "mode": "0600"}
+  ]
+}
