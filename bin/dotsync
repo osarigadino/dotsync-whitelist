@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# dotsync - copy whitelisted dotfiles from one machine tree to another.
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)
+
+# shellcheck source=../lib/common.sh
+. "${REPO_ROOT}/lib/common.sh"
+# shellcheck source=../lib/whitelist.sh
+. "${REPO_ROOT}/lib/whitelist.sh"
+# shellcheck source=../lib/sync.sh
+. "${REPO_ROOT}/lib/sync.sh"
+
+usage() {
+  cat <<'EOF'
+usage: dotsync [list|plan|apply] [options]
+
+  list            print whitelisted paths, one per line
+  plan            show what would be copied (default)
+  apply           copy entries into the target tree
+
+options:
+  --whitelist F   whitelist file (default: config/whitelist.json)
+  --source DIR    tree to read from (default: $HOME)
+  --target DIR    tree to write to (default: $HOME)
+  -h, --help      show this help
+EOF
+}
+
+MODE="plan"
+SOURCE_DIR="${HOME}"
+TARGET_DIR="${HOME}"
+WHITELIST="${REPO_ROOT}/config/whitelist.json"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    list | plan | apply)
+      MODE="$1"
+      shift
+      ;;
+    --whitelist)
+      [ "$#" -ge 2 ] || die "--whitelist needs a value"
+      WHITELIST="$2"
+      shift 2
+      ;;
+    --source)
+      [ "$#" -ge 2 ] || die "--source needs a value"
+      SOURCE_DIR="$2"
+      shift 2
+      ;;
+    --target)
+      [ "$#" -ge 2 ] || die "--target needs a value"
+      TARGET_DIR="$2"
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      usage >&2
+      die "unknown argument: $1"
+      ;;
+  esac
+done
+
+require_tools
+[ -f "$WHITELIST" ] || die "whitelist not found: $WHITELIST"
+[ -d "$SOURCE_DIR" ] || die "source tree not found: $SOURCE_DIR"
+
+ENTRIES=$(load_whitelist "$WHITELIST") || die "could not parse $WHITELIST"
+
+case "$MODE" in
+  list)
+    list_entries "$ENTRIES"
+    ;;
+  plan)
+    plan_sync "$ENTRIES" "$SOURCE_DIR" "$TARGET_DIR"
+    ;;
+  apply)
+    [ -d "$TARGET_DIR" ] || die "target tree not found: $TARGET_DIR"
+    apply_sync "$ENTRIES" "$SOURCE_DIR" "$TARGET_DIR"
+    ;;
+esac
